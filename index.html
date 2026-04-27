@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MarLea hours</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles to make our football pitch look the part */
+        body {
+            touch-action: none; /* Prevents scrolling when playing on touch screens */
+        }
+        .pitch-bg {
+            background-color: #2e7d32;
+            background-image: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 50px,
+                rgba(255,255,255,0.05) 50px,
+                rgba(255,255,255,0.05) 100px
+            );
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex items-center justify-center font-sans">
+
+    <!-- Main Game Container -->
+    <div id="game-container" class="relative w-full max-w-lg h-[800px] max-h-screen pitch-bg border-4 border-white shadow-2xl overflow-hidden rounded-lg">
+        
+        <!-- START SCREEN -->
+        <div id="start-screen" class="absolute inset-0 bg-slate-900 bg-opacity-95 flex flex-col items-center justify-center p-6 text-center z-50">
+            <img src="IMG_0113 - còpia.jpg" 
+                 onerror="this.src='https://placehold.co/300x300/1e293b/ffffff?text=SPLAI+Logo'" 
+                 alt="SPLAI Premier League Logo" 
+                 class="w-48 h-auto mb-6 rounded-xl shadow-lg">
+            <h1 class="text-5xl font-extrabold text-orange-500 mb-2 tracking-wider">MarLea hours</h1>
+            <p class="text-xl text-blue-300 mb-8 font-semibold">Created by Marta Crespo and Leandra Martínez</p>
+            
+            <div class="bg-white text-slate-900 p-4 rounded-lg mb-8 max-w-sm">
+                <h2 class="font-bold text-lg mb-2 border-b-2 border-orange-500 pb-1">How to Play:</h2>
+                <ul class="text-sm text-left list-disc pl-5 space-y-1">
+                    <li>Read the time written at the top.</li>
+                    <li>Move the Goalkeeper Glove (🧤) to catch the football with the matching digital time.</li>
+                    <li>If the correct ball slips past, you'll need to write the answer to save it!</li>
+                    <li>Earn a star (⭐) for every 5 points!</li>
+                </ul>
+            </div>
+            
+            <button onclick="startGame()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-10 rounded-full text-2xl transition transform hover:scale-105 shadow-[0_0_15px_rgba(249,115,22,0.5)]">
+                Kick Off! ⚽
+            </button>
+        </div>
+
+        <!-- PAUSE / WRITE SCREEN -->
+        <div id="write-screen" class="absolute inset-0 bg-blue-900 bg-opacity-95 hidden flex-col items-center justify-center p-6 text-center z-40">
+            <div class="text-6xl mb-4"> whistle! ⏱️</div>
+            <h2 class="text-3xl font-bold text-white mb-4">The ball got past the keeper!</h2>
+            <p class="text-lg text-blue-200 mb-6">No pressure, let's figure this out together. Type the correct digital time for:</p>
+            
+            <div id="write-question" class="text-4xl font-extrabold text-orange-400 mb-6 bg-slate-800 py-3 px-6 rounded-lg">
+                Half past five
+            </div>
+            
+            <input type="text" id="time-input" placeholder="e.g. 5:30" class="w-48 text-center text-3xl p-3 rounded-lg text-slate-900 font-bold mb-4 focus:outline-none focus:ring-4 focus:ring-orange-500">
+            <p id="feedback-msg" class="text-red-400 font-bold h-6 mb-4"></p>
+            
+            <button onclick="checkWrittenAnswer()" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-8 rounded-full text-xl transition transform hover:scale-105">
+                Submit Answer
+            </button>
+        </div>
+
+        <!-- WIN SCREEN -->
+        <div id="win-screen" class="absolute inset-0 bg-yellow-600 bg-opacity-95 hidden flex-col items-center justify-center p-6 text-center z-50">
+            <div class="text-7xl mb-4">🏆</div>
+            <h2 class="text-5xl font-extrabold text-white mb-4 drop-shadow-lg">You Win!</h2>
+            <p class="text-2xl text-yellow-100 mb-8 font-bold">You collected 5 stars! What a champion!</p>
+            <button onclick="startGame()" class="bg-white text-yellow-700 hover:bg-slate-100 font-bold py-4 px-10 rounded-full text-2xl transition transform hover:scale-105 shadow-xl">
+                Play Again ⚽
+            </button>
+        </div>
+
+        <!-- GAME UI OVERLAY -->
+        <div id="game-ui" class="absolute top-0 left-0 w-full p-4 flex justify-between items-start pointer-events-none z-10 hidden">
+            <div class="bg-white bg-opacity-90 text-slate-900 px-4 py-2 rounded-lg font-bold text-xl shadow-md border-2 border-slate-300">
+                Score: <span id="score-display" class="text-orange-600">0</span>
+            </div>
+            <div id="stars-container" class="text-2xl tracking-widest drop-shadow-md">
+                <!-- Stars will appear here -->
+            </div>
+        </div>
+
+        <!-- CURRENT QUESTION BANNER -->
+        <div id="question-banner" class="absolute top-16 left-1/2 transform -translate-x-1/2 bg-slate-900 text-white border-2 border-orange-500 px-6 py-3 rounded-full font-bold text-2xl shadow-lg pointer-events-none z-10 hidden text-center w-11/12 max-w-sm">
+            <span id="question-text">Half past five</span>
+        </div>
+
+        <!-- GAME CANVAS -->
+        <canvas id="gameCanvas" width="500" height="800" class="w-full h-full"></canvas>
+    </div>
+
+    <script>
+        // --- Game Data ---
+        const timeDictionary = [
+            { words: "Half past five", digital: "5:30", alternates: ["05:30"] },
+            { words: "Quarter to three", digital: "2:45", alternates: ["02:45"] },
+            { words: "Ten past ten", digital: "10:10", alternates: [] },
+            { words: "Four o'clock", digital: "4:00", alternates: ["04:00", "4:00", "16:00"] },
+            { words: "Quarter past six", digital: "6:15", alternates: ["06:15"] },
+            { words: "Twenty to eight", digital: "7:40", alternates: ["07:40"] },
+            { words: "Five past one", digital: "1:05", alternates: ["01:05"] },
+            { words: "Midday", digital: "12:00", alternates: [] },
+            { words: "Half past nine", digital: "9:30", alternates: ["09:30"] },
+            { words: "Quarter to twelve", digital: "11:45", alternates: [] }
+        ];
+
+        // --- Game Variables ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let animationId;
+        let isPlaying = false;
+        let score = 0;
+        let stars = 0;
+        
+        // Player (Goalkeeper Glove)
+        let player = {
+            x: canvas.width / 2,
+            y: canvas.height - 80,
+            width: 70,
+            height: 70,
+            emoji: '🧤'
+        };
+
+        // Balls
+        let balls = [];
+        let currentQuestion = null;
+        let ballSpeedY = 1; // Speed of falling balls - slower now!
+
+        // Input
+        let mouseX = canvas.width / 2;
+
+        // Listeners for player movement
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            // Calculate scale in case the CSS resized the canvas
+            const scaleX = canvas.width / rect.width; 
+            mouseX = (e.clientX - rect.left) * scaleX;
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault(); // Stop scrolling
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            mouseX = (e.touches[0].clientX - rect.left) * scaleX;
+        }, { passive: false });
+
+        // --- Game Logic ---
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('win-screen').classList.add('hidden');
+            document.getElementById('game-ui').classList.remove('hidden');
+            document.getElementById('question-banner').classList.remove('hidden');
+            
+            score = 0;
+            stars = 0;
+            ballSpeedY = 1;
+            updateScoreUI();
+            
+            isPlaying = true;
+            nextQuestion();
+            gameLoop();
+        }
+
+        function nextQuestion() {
+            balls = []; // Clear current balls
+            
+            // Pick a random time
+            const randomIndex = Math.floor(Math.random() * timeDictionary.length);
+            currentQuestion = timeDictionary[randomIndex];
+            
+            document.getElementById('question-text').innerText = currentQuestion.words;
+
+            // Generate 3 balls (1 correct, 2 wrong)
+            let options = [currentQuestion];
+            
+            // Get 2 wrong options safely
+            let safeTries = 0;
+            while(options.length < 3 && safeTries < 50) {
+                let r = Math.floor(Math.random() * timeDictionary.length);
+                if(!options.includes(timeDictionary[r])) {
+                    options.push(timeDictionary[r]);
+                }
+                safeTries++;
+            }
+
+            // Shuffle options
+            options.sort(() => Math.random() - 0.5);
+
+            // Create ball objects
+            const spacing = canvas.width / 4;
+            for(let i=0; i<options.length; i++) {
+                balls.push({
+                    x: spacing * (i + 1),
+                    y: -50, // Start above screen
+                    radius: 35,
+                    digitalText: options[i].digital,
+                    isCorrect: options[i].digital === currentQuestion.digital
+                });
+            }
+            
+            // Increase speed slightly every question - but slower than before
+            ballSpeedY += 0.05; 
+        }
+
+        function triggerWriteScreen() {
+            isPlaying = false;
+            cancelAnimationFrame(animationId);
+            
+            document.getElementById('write-screen').classList.remove('hidden');
+            document.getElementById('write-question').innerText = currentQuestion.words;
+            document.getElementById('time-input').value = '';
+            document.getElementById('feedback-msg').innerText = '';
+            document.getElementById('time-input').focus();
+        }
+
+        function checkWrittenAnswer() {
+            const input = document.getElementById('time-input').value.trim();
+            const correctStrs = [currentQuestion.digital, ...currentQuestion.alternates];
+            
+            if (correctStrs.includes(input)) {
+                // Correct!
+                document.getElementById('write-screen').classList.add('hidden');
+                score++;
+                checkStars();
+                updateScoreUI();
+                if (isPlaying) {
+                    nextQuestion();
+                    gameLoop();
+                }
+            } else {
+                // Try again
+                document.getElementById('feedback-msg').innerText = "Not quite! Check the format (e.g. 5:30). Try again!";
+            }
+        }
+
+        function checkStars() {
+            // Give a star every 5 points
+            if (score > 0 && score % 5 === 0) {
+                stars++;
+            }
+
+            // Check if we hit 5 stars to win!
+            if (stars >= 5) {
+                triggerWinScreen();
+            }
+        }
+
+        function triggerWinScreen() {
+            isPlaying = false;
+            cancelAnimationFrame(animationId);
+            document.getElementById('game-ui').classList.add('hidden');
+            document.getElementById('question-banner').classList.add('hidden');
+            document.getElementById('win-screen').classList.remove('hidden');
+        }
+
+        function updateScoreUI() {
+            document.getElementById('score-display').innerText = score;
+            let starsHtml = '';
+            for(let i=0; i<stars; i++) {
+                starsHtml += '⭐';
+            }
+            document.getElementById('stars-container').innerHTML = starsHtml;
+        }
+
+        // --- Drawing & Loop ---
+
+        function drawPlayer() {
+            // Smoothly move player towards mouse/touch X
+            player.x += (mouseX - player.x) * 0.2;
+            
+            // Keep within bounds
+            if (player.x < player.width/2) player.x = player.width/2;
+            if (player.x > canvas.width - player.width/2) player.x = canvas.width - player.width/2;
+
+            ctx.font = '60px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(player.emoji, player.x, player.y);
+        }
+
+        function drawBalls() {
+            for(let i=0; i<balls.length; i++) {
+                let b = balls[i];
+                b.y += ballSpeedY; // Move down
+
+                // Draw Football Emoji
+                ctx.font = '50px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('⚽', b.x, b.y);
+
+                // Draw Digital Time Tag
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.beginPath();
+                ctx.roundRect(b.x - 35, b.y + 15, 70, 24, 5);
+                ctx.fill();
+                
+                ctx.fillStyle = '#0f172a'; // dark slate
+                ctx.font = 'bold 16px Arial';
+                ctx.fillText(b.digitalText, b.x, b.y + 27);
+
+                // Collision Detection with Player
+                let distY = Math.abs(b.y - player.y);
+                let distX = Math.abs(b.x - player.x);
+                
+                if (distX < 50 && distY < 50) {
+                    // Caught a ball!
+                    if (b.isCorrect) {
+                        score++;
+                        checkStars();
+                        updateScoreUI();
+                        if (isPlaying) {
+                            nextQuestion();
+                        }
+                        return; // Exit loop to avoid messing with modified array
+                    } else {
+                        // Caught wrong ball! You can add a penalty here if you want.
+                        // For now, it just disappears to keep it encouraging.
+                        balls.splice(i, 1);
+                        i--;
+                    }
+                }
+
+                // Ball fell off the bottom of the pitch
+                if (b.y > canvas.height + b.radius) {
+                    if (b.isCorrect) {
+                        triggerWriteScreen();
+                        return;
+                    } else {
+                        balls.splice(i, 1);
+                        i--;
+                    }
+                }
+            }
+        }
+
+        function gameLoop() {
+            if (!isPlaying) return;
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw white pitch lines
+            ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+            ctx.lineWidth = 4;
+            // Center circle
+            ctx.beginPath();
+            ctx.arc(canvas.width/2, canvas.height/2, 70, 0, Math.PI * 2);
+            ctx.stroke();
+            // Center line
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height/2);
+            ctx.lineTo(canvas.width, canvas.height/2);
+            ctx.stroke();
+
+            drawBalls();
+            drawPlayer();
+
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+    </script>
+</body>
+</html>
